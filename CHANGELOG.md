@@ -23,6 +23,10 @@
 - The `mcp-auth` commands in the README and in the `LoginRequiredError` /
   missing-credentials hints now run `npx -p @mcp-abap-adt/auth-broker-cli mcp-auth`:
   a bare `npx mcp-auth` resolves to an unrelated npm package.
+- README: the BTP service-instance parameters (authorities, `binding-secret`,
+  the `localhost:61001` redirect URI the `authorization_code` login needs),
+  that inline `CALM_UAA_*` override `./DEFAULT.env`, and a Claude Code section
+  (`claude mcp add`, working directory, `/mcp` reconnect, `CONNECTION_CLOSED`).
 
 ## 0.9.2 — 2026-09-27
 
