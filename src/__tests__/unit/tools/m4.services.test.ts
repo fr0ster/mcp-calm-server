@@ -199,6 +199,50 @@ describe('M4 — read-only tools across 8 services', () => {
     });
   });
 
+  describe('bare-array list endpoints (live tenant shape)', () => {
+    const projects = [
+      { id: 'p1', name: 'A', status: 'O', programId: 'g1', purpose: 'X' },
+      { id: 'p2', name: 'B', status: 'C', programId: 'g1', purpose: 'X' },
+      { id: 'p3', name: 'C', status: 'O', programId: 'g2', purpose: 'X' },
+    ];
+
+    test('projects: filters, fields and count applied locally', async () => {
+      const { calm } = mockCalm(() => projects);
+      const res = await listProjectsTool.handler(
+        { calm },
+        {
+          status: 'O',
+          programId: 'g1',
+          fields: ['id', 'name'],
+          withCount: true,
+        },
+      );
+      expect(res.items).toEqual([{ id: 'p1', name: 'A' }]);
+      expect(res.count).toBe(1);
+    });
+
+    test('tasks: default fields are applied to full records', async () => {
+      const { calm } = mockCalm(() => [
+        { id: 't1', title: 'A', status: 'OPEN', customField1: 'x', tags: [] },
+      ]);
+      const res = await listTasksTool.handler({ calm }, { projectId: 'P1' });
+      expect(res.items).toEqual([{ id: 't1', title: 'A', status: 'OPEN' }]);
+    });
+
+    test('task comments: bare array is returned, not dropped', async () => {
+      const { calm } = mockCalm(() => [
+        { id: 'c1', text: 'hello' },
+        { id: 'c2', text: 'world' },
+      ]);
+      const res = await listTaskCommentsTool.handler(
+        { calm },
+        { taskId: 't1', withCount: true },
+      );
+      expect(res.items.map((c) => c.id)).toEqual(['c1', 'c2']);
+      expect(res.count).toBe(2);
+    });
+  });
+
   describe('projects', () => {
     test('list filters by programId', async () => {
       const { calm, calls } = mockCalm(() => ({ value: [] }));
