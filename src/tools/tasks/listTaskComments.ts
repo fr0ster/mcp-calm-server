@@ -55,7 +55,11 @@ const handler: CalmToolHandler<
     const collection = await ctx.calm
       .getTasks()
       .listComments(args.taskId, query);
-    return toListResponse(collection, { limit, offset });
+    return toListResponse(collection, {
+      limit,
+      offset,
+      withCount: args?.withCount,
+    });
   } catch (err) {
     throw mapCalmErrorForTool(err);
   }

@@ -64,9 +64,19 @@ cp .env.example .env
 
 **OAuth2 mode (real tenant)** — paste values from an XSUAA service key:
 
+> `CALM_BASE_URL` must end in `/api` — it is the prefix every service route
+> (`/calm-tasks/v1`, `/calm-projects/v1`, …) is appended to. Without it every
+> call is a 404. Use the tenant host (`https://<tenant>.<region>.alm.cloud.sap/api`);
+> `endpoints.Api` in the service key may hold the region-only host.
+>
+> Client credentials need a key with a `clientsecret`. A *SAP Cloud ALM API*
+> instance created with `"credential-types": ["x509"]` gives keys without one;
+> create it with `"credential-types": ["binding-secret"]` instead, plus the
+> `calm-api.*` authorities the tools need (e.g. `calm-api.tasks.read`).
+
 ```env
 CALM_MODE=oauth2
-CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap
+CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap/api
 CALM_UAA_URL=https://<tenant>.authentication.<region>.hana.ondemand.com
 CALM_UAA_CLIENT_ID=sb-…!b…|calm!b…
 CALM_UAA_CLIENT_SECRET=…
@@ -104,6 +114,44 @@ The server speaks MCP over stdio. Misconfiguration is reported to
 | `client_credentials` (default) | technical service-binding (`sb-*` client) | no | no |
 | `authorization_code` | end-user dev workflow, full user scope | once | yes |
 
+### The BTP service instance
+
+Both flows use a key from a **SAP Cloud ALM API** service instance (plan
+`standard`) in the subaccount of your Cloud ALM tenant. Its parameters
+decide which tools work and how the key authenticates:
+
+```json
+{
+  "xs-security": {
+    "xsappname": "calm-mcp",
+    "authorities": [
+      "$XSMASTERAPPNAME.calm-api.projects.read",
+      "$XSMASTERAPPNAME.calm-api.tasks.read",
+      "$XSMASTERAPPNAME.calm-api.features.read",
+      "$XSMASTERAPPNAME.calm-api.documents.read",
+      "$XSMASTERAPPNAME.calm-api.testcases.read",
+      "$XSMASTERAPPNAME.calm-api.analytics.read"
+    ],
+    "oauth2-configuration": {
+      "credential-types": ["binding-secret"],
+      "redirect-uris": ["http://localhost:61001/**"]
+    }
+  }
+}
+```
+
+- **`authorities`** — add the `.write` / `.delete` scopes (e.g.
+  `calm-api.tasks.write`) for the destructive tools. A missing scope shows
+  up as HTTP 403, or as an empty list on some services.
+- **`credential-types`** — `binding-secret` gives keys with a
+  `clientsecret`, which the inline client-credentials setup needs.
+- **`redirect-uris`** — only needed for `authorization_code`: `mcp-auth`
+  waits for the browser login on `http://localhost:61001` (change it with
+  `--redirect-port`). Without a matching entry the login page fails with
+  *"redirect_uri does not match the configuration"*.
+- **`xsappname`** — any name unique in the subaccount. Updating an existing
+  instance must keep its current name.
+
 ### Option A — quick CC setup (technical user)
 
 Plain `.env` with inline `CALM_UAA_URL` / `CALM_UAA_CLIENT_ID` /
@@ -112,16 +160,18 @@ an in-memory session shim for these inline creds.
 
 ### Option B — broker-backed setup (CC or AC)
 
-Use the bundled [`mcp-auth`](https://www.npmjs.com/package/@mcp-abap-adt/auth-broker)
-CLI to convert a BTP service key into a token-bearing `.env`:
+Use the [`mcp-auth`](https://www.npmjs.com/package/@mcp-abap-adt/auth-broker-cli)
+CLI from `@mcp-abap-adt/auth-broker-cli` to convert a BTP service key into a
+token-bearing `.env`. Run it with `npx -p` as below: a bare `npx mcp-auth`
+resolves to the unrelated unscoped `mcp-auth` package on npm.
 
 ```bash
 # CC (no browser)
-npx mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
+npx -p @mcp-abap-adt/auth-broker-cli mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
              --type xsuaa --credential
 
 # AC (browser pops once; refresh_token persists)
-npx mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
+npx -p @mcp-abap-adt/auth-broker-cli mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
              --type xsuaa --browser auto
 ```
 
@@ -131,11 +181,15 @@ token in `./DEFAULT.env`; when there is none, or the identity provider refuses
 it, the call fails with `LoginRequiredError` (`code: 'LOGIN_REQUIRED'`), whose
 message is the `mcp-auth` command to run. Run it and restart the server.
 
+> Remove the inline `CALM_UAA_URL` / `CALM_UAA_CLIENT_ID` / `CALM_UAA_CLIENT_SECRET`
+> from `.env` for this option: while they are set, the server uses them
+> (Option A) and never reads `./DEFAULT.env`.
+
 Then in your `.env`:
 
 ```
 CALM_MODE=oauth2
-CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap
+CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap/api
 CALM_AUTH_FLOW=authorization_code   # or client_credentials
 CALM_DESTINATION=DEFAULT
 ```
@@ -172,6 +226,37 @@ on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows):
 
 Restart Claude Desktop; the 54 `calm_*` tools become available to the
 model.
+
+### 4. Wire into Claude Code
+
+The server reads `.env` (and `./DEFAULT.env`) from its working directory,
+which is the directory Claude Code was started in. Register it from the
+folder that holds your `.env`:
+
+```bash
+cd ~/my-calm-project            # contains .env
+claude mcp add calm -- calm-mcp
+```
+
+Or pass the configuration explicitly, so the working directory doesn't matter:
+
+```bash
+claude mcp add calm \
+  -e CALM_MODE=oauth2 \
+  -e CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap/api \
+  -e CALM_UAA_URL=https://<tenant>.authentication.<region>.hana.ondemand.com \
+  -e CALM_UAA_CLIENT_ID=... -e CALM_UAA_CLIENT_SECRET=... \
+  -- calm-mcp
+```
+
+This second form stores the secret in Claude Code's config file
+(`~/.claude.json`), so prefer the `.env` form on shared machines.
+
+`claude mcp list` shows whether it connected. After changing `.env` or
+reinstalling, run `/mcp` → reconnect `calm` inside Claude Code: the running
+server keeps its old configuration and code until it restarts. If the
+server fails at startup, Claude Code only reports `CONNECTION_CLOSED`; run
+`calm-mcp` in a terminal from the same folder to see the actual error.
 
 ## Library: composing into another MCP server
 

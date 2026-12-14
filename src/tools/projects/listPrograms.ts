@@ -42,7 +42,11 @@ const handler: CalmToolHandler<
   if (args?.withCount) query = query.count();
   try {
     const collection = await ctx.calm.getProjects().listPrograms(query);
-    return toListResponse(collection, { limit, offset });
+    return toListResponse(collection, {
+      limit,
+      offset,
+      withCount: args?.withCount,
+    });
   } catch (err) {
     throw mapCalmErrorForTool(err);
   }

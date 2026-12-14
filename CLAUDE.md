@@ -136,6 +136,23 @@ worst offender:
 | `/workstreams`     | required | (unverified) | (unverified) | (unverified) |
 | `/Documents`, `/ManualTestCases`, `/HierarchyNodes`, `/Activities`, `/Actions`, `/ExternalReferences`, `/projects`, `/programs` | n/a (global) | ✅ | ✅ | ✅ |
 
+**Live tenant (verified 2026-12).** The table above is from the sandbox.
+On a live OAuth2 tenant:
+
+| Endpoint | Response shape | Query options |
+|---|---|---|
+| `/tasks`, `/tasks/{id}/comments`, `/tasks/{id}/references`, `/workstreams`, `/deliverables` | **bare JSON array** | all ignored — full set returned |
+| `/projects`, `/programs`, `/projects/{id}/timeboxes`, `/projects/{id}/teamMembers` | **bare JSON array** | `$filter`/`$select`/`$top`/`$skip`/`$count` ignored |
+| `/Features` | OData `{ value, @count }` | `?projectId=` **ignored** (returns the whole tenant); `$filter=projectId eq <uuid>` works |
+| `/ExternalReferences` | OData | key/filter property is `parent_uuid` (Edm.Guid), not `parentUuid` |
+| `/Documents`, `/ManualTestCases`, `/Activities`, `/Actions` | OData `{ value, @count }` | honoured; GUID filters unquoted |
+
+- Counts come back as `@count`, not `@odata.count`.
+- `toListResponse` (`src/utils/tokenEconomy.ts`) handles both shapes: for a
+  bare array it applies `where`, `fields`, paging and the count itself. Pass
+  `withCount` (and `where` / `fields` when the tool filters or selects) so
+  a live tenant gets the same result the sandbox gets from the server.
+
 Rules of thumb when adding new tools:
 
 1. If the endpoint is a Spring controller with

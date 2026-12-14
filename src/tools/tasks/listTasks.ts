@@ -1,4 +1,4 @@
-import { type ITask, ODataQuery } from '@mcp-abap-adt/calm-client';
+import type { ITask } from '@mcp-abap-adt/calm-client';
 import type {
   CalmToolHandler,
   ICalmHandlerEntry,
@@ -7,9 +7,7 @@ import type {
 import {
   CalmToolError,
   clampListLimit,
-  escapeODataString,
   type IListResponse,
-  joinAndFilters,
   MAX_LIST_LIMIT,
   mapCalmErrorForTool,
   toListResponse,
@@ -97,25 +95,26 @@ const handler: CalmToolHandler<
   // 400 ("not supported yet"). It only honours `?projectId=<uuid>`
   // on the URL. The full row set comes back; status/assignee
   // filtering and pagination/limit happen client-side here.
-  const remoteFilters = {
-    status: args.status,
-    assigneeId: args.assigneeId,
-  };
-
   try {
     const collection = await ctx.calm.getTasks().list(args.projectId);
-    let all = (collection.value ?? []) as Partial<ITask>[];
-    if (remoteFilters.status !== undefined) {
-      all = all.filter((t) => t.status === remoteFilters.status);
-    }
-    if (remoteFilters.assigneeId !== undefined) {
-      all = all.filter((t) => t.assigneeId === remoteFilters.assigneeId);
-    }
-    const paged = all.slice(offset, offset + limit);
-    return toListResponse(
-      { value: paged, '@odata.count': args.withCount ? all.length : undefined },
-      { limit, offset },
-    );
+    // Live tenants answer `GET /tasks?projectId=` with a bare JSON array,
+    // not an OData `{ value: [...] }` envelope (the sandbox catalog shows
+    // the envelope). Either way the full set comes back: filters, paging
+    // and field selection are applied by toListResponse.
+    const rows = (
+      Array.isArray(collection) ? collection : (collection?.value ?? [])
+    ) as Partial<ITask>[];
+    const fields =
+      args.fields && args.fields.length > 0 ? args.fields : DEFAULT_FIELDS;
+    return toListResponse(rows, {
+      limit,
+      offset,
+      withCount: args.withCount,
+      fields,
+      where: (t) =>
+        (args.status === undefined || t.status === args.status) &&
+        (args.assigneeId === undefined || t.assigneeId === args.assigneeId),
+    });
   } catch (err) {
     throw mapCalmErrorForTool(err);
   }

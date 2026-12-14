@@ -6,11 +6,11 @@ import type {
 } from '../../registry/types';
 import {
   clampListLimit,
-  escapeODataString,
   type IListResponse,
   joinAndFilters,
   MAX_LIST_LIMIT,
   mapCalmErrorForTool,
+  odataGuidLiteral,
   toListResponse,
 } from '../../utils';
 
@@ -47,7 +47,9 @@ const handler: CalmToolHandler<
   const offset = args?.offset && args.offset > 0 ? Math.floor(args.offset) : 0;
   const filter = joinAndFilters(
     args?.parentUuid
-      ? `parentUuid eq '${escapeODataString(args.parentUuid)}'`
+      ? // The entity's key property is `parent_uuid` (an Edm.Guid); a
+        // `parentUuid` filter is rejected with HTTP 400 "not defined".
+        `parent_uuid eq ${odataGuidLiteral(args.parentUuid)}`
       : undefined,
   );
   let query = ODataQuery.new().top(limit).skip(offset);

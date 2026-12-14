@@ -127,11 +127,20 @@ describe('bonus read tools (M16)', () => {
       });
     });
 
-    test('builds parentUuid filter when supplied', async () => {
+    test('filters on parent_uuid (the entity property), not parentUuid', async () => {
       const { calm, calls } = mockCalm(() => ({ value: [] }));
       await listExternalReferencesTool.handler({ calm }, { parentUuid: 'f1' });
+      const url = decodeURIComponent(calls[0].url ?? '');
+      expect(url).toContain("parent_uuid eq 'f1'");
+      expect(url).not.toContain('parentUuid');
+    });
+
+    test('a UUID parentUuid is sent as an unquoted Edm.Guid', async () => {
+      const { calm, calls } = mockCalm(() => ({ value: [] }));
+      const id = '3f2a9c1e-0b4d-4e8f-9a7b-1c2d3e4f5a6b';
+      await listExternalReferencesTool.handler({ calm }, { parentUuid: id });
       expect(decodeURIComponent(calls[0].url ?? '')).toContain(
-        "parentUuid eq 'f1'",
+        `parent_uuid eq ${id}`,
       );
     });
   });

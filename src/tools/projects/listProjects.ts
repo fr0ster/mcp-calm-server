@@ -87,7 +87,17 @@ const handler: CalmToolHandler<
 
   try {
     const collection = await ctx.calm.getProjects().list(query);
-    return toListResponse(collection, { limit, offset });
+    // Live tenants return a bare array and ignore $filter/$select/$top:
+    // toListResponse applies the same filter, fields and paging locally.
+    return toListResponse<Partial<IProject>>(collection, {
+      limit,
+      offset,
+      withCount: args?.withCount,
+      fields,
+      where: (p) =>
+        (args?.status === undefined || p.status === args.status) &&
+        (args?.programId === undefined || p.programId === args.programId),
+    });
   } catch (err) {
     throw mapCalmErrorForTool(err);
   }

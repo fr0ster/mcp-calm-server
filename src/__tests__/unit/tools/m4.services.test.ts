@@ -31,6 +31,15 @@ describe('M4 — read-only tools across 8 services', () => {
       expect(url).toContain("documentTypeCode eq 'SPEC'");
     });
 
+    test('list emits a UUID projectId unquoted (Edm.Guid)', async () => {
+      const { calm, calls } = mockCalm(() => ({ value: [] }));
+      const id = '3f2a9c1e-0b4d-4e8f-9a7b-1c2d3e4f5a6b';
+      await listDocumentsTool.handler({ calm }, { projectId: id });
+      const url = decodeURIComponent(calls[0].url ?? '');
+      expect(url).toContain(`projectId eq ${id}`);
+      expect(url).not.toContain(`'${id}'`);
+    });
+
     test('get validates uuid', async () => {
       const { calm } = mockCalm(() => ({}));
       await expect(
@@ -40,6 +49,15 @@ describe('M4 — read-only tools across 8 services', () => {
   });
 
   describe('testCases', () => {
+    test('list emits a UUID projectId unquoted (Edm.Guid)', async () => {
+      const { calm, calls } = mockCalm(() => ({ value: [] }));
+      const id = '3f2a9c1e-0b4d-4e8f-9a7b-1c2d3e4f5a6b';
+      await listTestCasesTool.handler({ calm }, { projectId: id });
+      const url = decodeURIComponent(calls[0].url ?? '');
+      expect(url).toContain(`projectId eq ${id}`);
+      expect(url).not.toContain(`'${id}'`);
+    });
+
     test('list routes via getTestCases', async () => {
       const { calm, calls } = mockCalm(() => ({ value: [] }));
       await listTestCasesTool.handler({ calm }, { projectId: 'P1' });
@@ -146,6 +164,20 @@ describe('M4 — read-only tools across 8 services', () => {
       expect(res.items).toEqual([{ id: 't1', status: 'OPEN', title: 'A' }]);
     });
 
+    test('list accepts a bare array (live tenant response shape)', async () => {
+      const { calm } = mockCalm(() => [
+        { id: 't1', status: 'OPEN', title: 'A' },
+        { id: 't2', status: 'CLOSED', title: 'B' },
+        { id: 't3', status: 'OPEN', title: 'C' },
+      ]);
+      const res = await listTasksTool.handler(
+        { calm },
+        { projectId: 'P1', status: 'OPEN', limit: 1, withCount: true },
+      );
+      expect(res.items).toEqual([{ id: 't1', status: 'OPEN', title: 'A' }]);
+      expect(res.count).toBe(2);
+    });
+
     test('list rejects without projectId', async () => {
       const { calm } = mockCalm(() => ({}));
       await expect(
@@ -164,6 +196,50 @@ describe('M4 — read-only tools across 8 services', () => {
       await listTaskCommentsTool.handler({ calm }, { taskId: 't1' });
       expect(calls[0].method).toBe('listComments');
       expect(calls[0].args[0]).toBe('t1');
+    });
+  });
+
+  describe('bare-array list endpoints (live tenant shape)', () => {
+    const projects = [
+      { id: 'p1', name: 'A', status: 'O', programId: 'g1', purpose: 'X' },
+      { id: 'p2', name: 'B', status: 'C', programId: 'g1', purpose: 'X' },
+      { id: 'p3', name: 'C', status: 'O', programId: 'g2', purpose: 'X' },
+    ];
+
+    test('projects: filters, fields and count applied locally', async () => {
+      const { calm } = mockCalm(() => projects);
+      const res = await listProjectsTool.handler(
+        { calm },
+        {
+          status: 'O',
+          programId: 'g1',
+          fields: ['id', 'name'],
+          withCount: true,
+        },
+      );
+      expect(res.items).toEqual([{ id: 'p1', name: 'A' }]);
+      expect(res.count).toBe(1);
+    });
+
+    test('tasks: default fields are applied to full records', async () => {
+      const { calm } = mockCalm(() => [
+        { id: 't1', title: 'A', status: 'OPEN', customField1: 'x', tags: [] },
+      ]);
+      const res = await listTasksTool.handler({ calm }, { projectId: 'P1' });
+      expect(res.items).toEqual([{ id: 't1', title: 'A', status: 'OPEN' }]);
+    });
+
+    test('task comments: bare array is returned, not dropped', async () => {
+      const { calm } = mockCalm(() => [
+        { id: 'c1', text: 'hello' },
+        { id: 'c2', text: 'world' },
+      ]);
+      const res = await listTaskCommentsTool.handler(
+        { calm },
+        { taskId: 't1', withCount: true },
+      );
+      expect(res.items.map((c) => c.id)).toEqual(['c1', 'c2']);
+      expect(res.count).toBe(2);
     });
   });
 

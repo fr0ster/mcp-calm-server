@@ -3,10 +3,13 @@ import { ALL_GROUPS } from '../tools';
 import { BaseCalmMcpServer } from './BaseCalmMcpServer';
 import { buildCalmClient } from './buildClient';
 import { readConfig } from './config';
+import { PACKAGE_NAME, packageVersion } from './packageInfo';
 import { StderrLogger } from './stderrLogger';
 
-const PACKAGE_NAME = '@mcp-abap-adt/calm-server';
-const PACKAGE_VERSION = '0.3.0';
+// Read from package.json: a hardcoded constant here was left at 0.3.0
+// through every release since, so the startup log and the MCP server
+// version misreported the running build.
+const PACKAGE_VERSION = packageVersion();
 
 /**
  * Entry point for standalone stdio mode. Reads `.env` + env vars,
