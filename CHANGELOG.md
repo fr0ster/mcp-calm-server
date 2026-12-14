@@ -12,6 +12,9 @@
   `projectId` is now emitted as an unquoted `Edm.Guid` literal, as the
   CLAUDE.md note on GUID filters already prescribes; other values stay quoted
   strings (new `odataGuidLiteral` helper).
+- **The startup log and the MCP server version said `0.3.0` on every release.**
+  `runStdio` had the version hardcoded; it now reads `package.json`, as
+  `calm-mcp version` already did.
 
 ### Docs
 
