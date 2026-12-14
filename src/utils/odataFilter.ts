@@ -21,6 +21,10 @@ const UUID_RE =
  * 'Edm.Guid' and 'Edm.String' are not compatible". Anything else stays a
  * quoted, escaped string literal, so non-UUID ids keep working as before.
  */
+export function isODataGuid(value: string): boolean {
+  return UUID_RE.test(value.trim());
+}
+
 export function odataGuidLiteral(value: string): string {
   const v = value.trim();
   return UUID_RE.test(v) ? v : `'${escapeODataString(value)}'`;

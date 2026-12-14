@@ -169,4 +169,13 @@ describe('calm_features_list tool', () => {
       message: expect.stringMatching(/unreachable/i),
     });
   });
+
+  test('a UUID projectId is also sent as an unquoted $filter (live tenants ignore the URL param)', async () => {
+    const id = '3f2a9c1e-0b4d-4e8f-9a7b-1c2d3e4f5a6b';
+    const { calls } = await invoke({ projectId: id });
+    const url = decodeURIComponent(calls[0].url ?? '');
+    expect(url).toContain(`projectId=${id}`);
+    expect(url).toContain(`projectId eq ${id}`);
+    expect(url).not.toContain(`'${id}'`);
+  });
 });

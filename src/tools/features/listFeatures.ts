@@ -10,6 +10,7 @@ import {
   DEFAULT_LIST_LIMIT,
   escapeODataString,
   type IListResponse,
+  isODataGuid,
   joinAndFilters,
   MAX_LIST_LIMIT,
   mapCalmErrorForTool,
@@ -121,10 +122,16 @@ function buildQuery(args: IListFeaturesArgs): {
   const limit = clampListLimit(args.limit);
   const offset = args.offset && args.offset > 0 ? Math.floor(args.offset) : 0;
 
-  // projectId is now passed positionally to calm.getFeatures().list
-  // and ends up on the URL as ?projectId=…; it must NOT also appear
-  // in $filter.
+  // projectId is passed positionally to calm.getFeatures().list and ends
+  // up on the URL as ?projectId=… — but live tenants ignore that param and
+  // return every feature in the tenant. They do honour an OData filter on
+  // projectId as an unquoted Edm.Guid (the quoted string form is a 400),
+  // so a UUID projectId goes into $filter too. A non-UUID value can only
+  // be sent as a quoted string, which those tenants reject — leave it out.
   const filter = joinAndFilters(
+    args.projectId && isODataGuid(args.projectId)
+      ? `projectId eq ${args.projectId.trim()}`
+      : undefined,
     args.status
       ? `statusCode eq '${escapeODataString(args.status)}'`
       : undefined,

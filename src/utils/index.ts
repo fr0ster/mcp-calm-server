@@ -4,6 +4,7 @@ export {
 } from './errorMapping';
 export {
   escapeODataString,
+  isODataGuid,
   joinAndFilters,
   odataGuidLiteral,
 } from './odataFilter';
