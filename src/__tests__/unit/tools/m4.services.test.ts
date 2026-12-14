@@ -31,6 +31,15 @@ describe('M4 — read-only tools across 8 services', () => {
       expect(url).toContain("documentTypeCode eq 'SPEC'");
     });
 
+    test('list emits a UUID projectId unquoted (Edm.Guid)', async () => {
+      const { calm, calls } = mockCalm(() => ({ value: [] }));
+      const id = '3f2a9c1e-0b4d-4e8f-9a7b-1c2d3e4f5a6b';
+      await listDocumentsTool.handler({ calm }, { projectId: id });
+      const url = decodeURIComponent(calls[0].url ?? '');
+      expect(url).toContain(`projectId eq ${id}`);
+      expect(url).not.toContain(`'${id}'`);
+    });
+
     test('get validates uuid', async () => {
       const { calm } = mockCalm(() => ({}));
       await expect(
@@ -40,6 +49,15 @@ describe('M4 — read-only tools across 8 services', () => {
   });
 
   describe('testCases', () => {
+    test('list emits a UUID projectId unquoted (Edm.Guid)', async () => {
+      const { calm, calls } = mockCalm(() => ({ value: [] }));
+      const id = '3f2a9c1e-0b4d-4e8f-9a7b-1c2d3e4f5a6b';
+      await listTestCasesTool.handler({ calm }, { projectId: id });
+      const url = decodeURIComponent(calls[0].url ?? '');
+      expect(url).toContain(`projectId eq ${id}`);
+      expect(url).not.toContain(`'${id}'`);
+    });
+
     test('list routes via getTestCases', async () => {
       const { calm, calls } = mockCalm(() => ({ value: [] }));
       await listTestCasesTool.handler({ calm }, { projectId: 'P1' });
@@ -144,6 +162,20 @@ describe('M4 — read-only tools across 8 services', () => {
       expect(calls[0].method).toBe('list');
       expect(calls[0].args).toEqual(['P1']);
       expect(res.items).toEqual([{ id: 't1', status: 'OPEN', title: 'A' }]);
+    });
+
+    test('list accepts a bare array (live tenant response shape)', async () => {
+      const { calm } = mockCalm(() => [
+        { id: 't1', status: 'OPEN', title: 'A' },
+        { id: 't2', status: 'CLOSED', title: 'B' },
+        { id: 't3', status: 'OPEN', title: 'C' },
+      ]);
+      const res = await listTasksTool.handler(
+        { calm },
+        { projectId: 'P1', status: 'OPEN', limit: 1, withCount: true },
+      );
+      expect(res.items).toEqual([{ id: 't1', status: 'OPEN', title: 'A' }]);
+      expect(res.count).toBe(2);
     });
 
     test('list rejects without projectId', async () => {

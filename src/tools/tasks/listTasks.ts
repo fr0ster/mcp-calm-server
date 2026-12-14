@@ -104,7 +104,12 @@ const handler: CalmToolHandler<
 
   try {
     const collection = await ctx.calm.getTasks().list(args.projectId);
-    let all = (collection.value ?? []) as Partial<ITask>[];
+    // Live tenants answer `GET /tasks?projectId=` with a bare JSON array,
+    // not an OData `{ value: [...] }` envelope (the sandbox catalog shows
+    // the envelope). Reading only `.value` made every live list empty.
+    let all = (
+      Array.isArray(collection) ? collection : (collection.value ?? [])
+    ) as Partial<ITask>[];
     if (remoteFilters.status !== undefined) {
       all = all.filter((t) => t.status === remoteFilters.status);
     }
