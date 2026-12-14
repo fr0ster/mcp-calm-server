@@ -2,7 +2,11 @@ export {
   CalmToolError,
   mapCalmErrorForTool,
 } from './errorMapping';
-export { escapeODataString, joinAndFilters } from './odataFilter';
+export {
+  escapeODataString,
+  joinAndFilters,
+  odataGuidLiteral,
+} from './odataFilter';
 export {
   clampListLimit,
   DEFAULT_LIST_LIMIT,

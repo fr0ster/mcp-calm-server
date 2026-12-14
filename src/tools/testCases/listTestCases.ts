@@ -11,6 +11,7 @@ import {
   joinAndFilters,
   MAX_LIST_LIMIT,
   mapCalmErrorForTool,
+  odataGuidLiteral,
   toListResponse,
 } from '../../utils';
 
@@ -68,7 +69,7 @@ const handler: CalmToolHandler<
   const offset = args?.offset && args.offset > 0 ? Math.floor(args.offset) : 0;
   const filter = joinAndFilters(
     args?.projectId
-      ? `projectId eq '${escapeODataString(args.projectId)}'`
+      ? `projectId eq ${odataGuidLiteral(args.projectId)}`
       : undefined,
     args?.status
       ? `statusCode eq '${escapeODataString(args.status)}'`
