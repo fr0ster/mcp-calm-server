@@ -12,6 +12,27 @@
   `projectId` is now emitted as an unquoted `Edm.Guid` literal, as the
   CLAUDE.md note on GUID filters already prescribes; other values stay quoted
   strings (new `odataGuidLiteral` helper).
+- **Eight list tools returned nothing on live tenants.** `/projects`, `/programs`,
+  project timeboxes and team members, and the Tasks service's comments,
+  references, workstreams and deliverables answer with a bare JSON array, and
+  ignore `$filter`, `$select`, `$top`, `$skip` and `$count`. `toListResponse`
+  now accepts that shape and applies filtering, field selection, paging and the
+  count itself. Affects `calm_projects_list`, `calm_projects_list_programs`,
+  `calm_projects_list_timeboxes`, `calm_projects_list_team_members`,
+  `calm_tasks_list_comments`, `calm_tasks_list_references`,
+  `calm_tasks_list_workstreams` and `calm_tasks_list_deliverables`.
+- **`calm_projects_list` filters and `fields` did nothing on live tenants** (see
+  above); `status`, `programId` and `fields` are now applied locally.
+- **`calm_tasks_list` ignored `fields`** and returned full records (`DEFAULT_FIELDS`
+  was unused). The default compact field set and `fields` now apply.
+- **`withCount` returned no count on live OData services.** They send `@count`,
+  not `@odata.count`; both are read now.
+- **`calm_features_list` returned every feature in the tenant.** Live tenants
+  ignore the `?projectId=` URL parameter; a UUID `projectId` is now also sent as
+  an unquoted `$filter`, which they honour.
+- **`calm_features_list_external_references` with `parentUuid` failed with
+  HTTP 400** ("property 'parentUuid' … is not defined"). The entity property is
+  `parent_uuid` (an `Edm.Guid`); the filter uses it now.
 - **The startup log and the MCP server version said `0.3.0` on every release.**
   `runStdio` had the version hardcoded; it now reads `package.json`, as
   `calm-mcp version` already did.
