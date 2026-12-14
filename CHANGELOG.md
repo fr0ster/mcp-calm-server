@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Fixed
+
+- **`calm_tasks_list` returned no tasks on live tenants.** `GET /tasks?projectId=`
+  answers with a bare JSON array there, not an OData `{ value: [...] }`
+  envelope, and the tool only read `.value`. It now accepts both shapes.
+- **`calm_test_cases_list` / `calm_documents_list` with `projectId` failed with
+  HTTP 400** ("The types 'Edm.Guid' and 'Edm.String' are not compatible"). A UUID
+  `projectId` is now emitted as an unquoted `Edm.Guid` literal, as the
+  CLAUDE.md note on GUID filters already prescribes; other values stay quoted
+  strings (new `odataGuidLiteral` helper).
+
+### Docs
+
+- `CALM_BASE_URL` for OAuth2 tenants ends in `/api` (README examples omitted it;
+  every call 404'd). Note on `binding-secret` keys for client credentials.
+- The `mcp-auth` commands in the README and in the `LoginRequiredError` /
+  missing-credentials hints now run `npx -p @mcp-abap-adt/auth-broker-cli mcp-auth`:
+  a bare `npx mcp-auth` resolves to an unrelated npm package.
+
 ## 0.9.2 — 2026-09-27
 
 ### Added

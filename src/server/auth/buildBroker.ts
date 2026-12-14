@@ -28,7 +28,7 @@ export class LoginRequiredError extends Error {
     super(
       `[calm-mcp] Login required for destination "${destination}": the session holds no ` +
         `usable refresh token, and this server does not open a browser. ` +
-        `Run 'npx mcp-auth --service-key ./sk.json --output ./${destination}.env --type xsuaa' ` +
+        `Run 'npx -p @mcp-abap-adt/auth-broker-cli mcp-auth --service-key ./sk.json --output ./${destination}.env --type xsuaa' ` +
         `and restart the server.`,
     );
     this.name = 'LoginRequiredError';
@@ -104,7 +104,7 @@ export async function buildAuthBroker(
     throw new Error(
       `[calm-mcp] UAA credentials missing for destination "${config.destination}". ` +
         `Either inline CALM_UAA_URL/CALM_UAA_CLIENT_ID/CALM_UAA_CLIENT_SECRET in .env, ` +
-        `or run 'npx mcp-auth --service-key ./sk.json --output ./${config.destination}.env --type xsuaa' first.`,
+        `or run 'npx -p @mcp-abap-adt/auth-broker-cli mcp-auth --service-key ./sk.json --output ./${config.destination}.env --type xsuaa' first.`,
     );
   }
   const credentials: IUaaCredentials = { uaaUrl, clientId, clientSecret };

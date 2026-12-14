@@ -64,9 +64,19 @@ cp .env.example .env
 
 **OAuth2 mode (real tenant)** — paste values from an XSUAA service key:
 
+> `CALM_BASE_URL` must end in `/api` — it is the prefix every service route
+> (`/calm-tasks/v1`, `/calm-projects/v1`, …) is appended to. Without it every
+> call is a 404. Use the tenant host (`https://<tenant>.<region>.alm.cloud.sap/api`);
+> `endpoints.Api` in the service key may hold the region-only host.
+>
+> Client credentials need a key with a `clientsecret`. A *SAP Cloud ALM API*
+> instance created with `"credential-types": ["x509"]` gives keys without one;
+> create it with `"credential-types": ["binding-secret"]` instead, plus the
+> `calm-api.*` authorities the tools need (e.g. `calm-api.tasks.read`).
+
 ```env
 CALM_MODE=oauth2
-CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap
+CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap/api
 CALM_UAA_URL=https://<tenant>.authentication.<region>.hana.ondemand.com
 CALM_UAA_CLIENT_ID=sb-…!b…|calm!b…
 CALM_UAA_CLIENT_SECRET=…
@@ -112,16 +122,18 @@ an in-memory session shim for these inline creds.
 
 ### Option B — broker-backed setup (CC or AC)
 
-Use the bundled [`mcp-auth`](https://www.npmjs.com/package/@mcp-abap-adt/auth-broker)
-CLI to convert a BTP service key into a token-bearing `.env`:
+Use the [`mcp-auth`](https://www.npmjs.com/package/@mcp-abap-adt/auth-broker-cli)
+CLI from `@mcp-abap-adt/auth-broker-cli` to convert a BTP service key into a
+token-bearing `.env`. Run it with `npx -p` as below: a bare `npx mcp-auth`
+resolves to the unrelated unscoped `mcp-auth` package on npm.
 
 ```bash
 # CC (no browser)
-npx mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
+npx -p @mcp-abap-adt/auth-broker-cli mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
              --type xsuaa --credential
 
 # AC (browser pops once; refresh_token persists)
-npx mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
+npx -p @mcp-abap-adt/auth-broker-cli mcp-auth --service-key ./sk.json --output ./DEFAULT.env \
              --type xsuaa --browser auto
 ```
 
@@ -135,7 +147,7 @@ Then in your `.env`:
 
 ```
 CALM_MODE=oauth2
-CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap
+CALM_BASE_URL=https://<tenant>.<region>.alm.cloud.sap/api
 CALM_AUTH_FLOW=authorization_code   # or client_credentials
 CALM_DESTINATION=DEFAULT
 ```
